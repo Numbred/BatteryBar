@@ -1,0 +1,41 @@
+﻿BatteryBar - la batterie de tes périphériques à côté de l'heure (Windows 11)
+
+INSTALLATION
+1. Extrais le zip dans un dossier que tu gardes, par exemple Documents\BatteryBar.
+2. Lance BatteryBar.exe. La fenêtre de réglages s'ouvre au premier lancement.
+3. Active les périphériques à afficher, choisis l'écran, et active le démarrage avec Windows si tu veux.
+
+Le programme n'est pas signé : Windows peut afficher un avertissement au premier lancement.
+Le code source complet est fourni (fichiers .cs et .xaml). build.cmd recompile l'exe avec les outils déjà présents dans Windows.
+
+UTILISATION
+- Clic sur les pourcentages, ou relancer BatteryBar.exe : réglages (nom, icône et couleur de chaque périphérique).
+- En haut des réglages, une copie de ta barre : glisse les appareils pour changer leur ordre (ou flèches et Ctrl + flèches).
+- Clique sur l'icône d'un appareil pour changer son icône et sa couleur, sur son nom pour le renommer.
+- "+3" à la fin : 3 appareils ne tiennent pas dans la barre. Passe la souris dessus pour les voir, ou ajoute une ligne.
+- Clic droit : menu rapide, et Quitter.
+- Pour essayer avec 40 appareils fictifs sur 2 lignes : BatteryBar.exe --demo 40 2
+
+PÉRIPHÉRIQUES COMPATIBLES
+- Bluetooth, toutes marques, si Windows connaît leur batterie : claviers, souris, manettes, casques, enceintes...
+- Razer sans fil.
+- Logitech sans fil (récepteurs Unifying, Bolt et Lightspeed) : souris, claviers et casques récents.
+- SteelSeries : casques Arctis 1, 7, 7+, 9, Pro Wireless, Nova 3P, 5, 7 et Nova Pro ; souris Aerox, Prime Wireless, Rival 3 Wireless et 650.
+- HyperX : casques Cloud II Wireless, Cloud Alpha Wireless et Cloud Flight.
+- Corsair : casques Void sans fil et HS70.
+- Manettes Xbox sur dongle (niveau approximatif, 4 paliers).
+- Manettes PlayStation DualSense et DualShock 4 en USB. En Bluetooth, seulement si un jeu ou Steam a activé leur mode étendu.
+
+Testé en vrai : souris Razer Viper V3 Pro et manette Xbox en Bluetooth.
+Le reste suit des protocoles publics mais n'a pas été essayé sur le matériel : dis-moi si ça marche chez toi :
+https://github.com/Numbred/BatteryBar/issues
+
+"~" devant le pourcentage : l'appareil ne donne qu'une valeur approximative.
+"Non lisible" : l'appareil est filaire, éteint, ou son dongle utilise un protocole inconnu de BatteryBar.
+S'il a aussi un mode Bluetooth, essaie de le connecter ainsi (exemple : claviers Keychron).
+
+DÉSINSTALLATION
+Désactive "Lancer au démarrage de Windows", quitte, puis supprime le dossier.
+
+LICENCE
+GPL-3.0 (fichier LICENSE). Projet indépendant, sans lien avec les marques citées.

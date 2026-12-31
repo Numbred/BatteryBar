@@ -1,0 +1,35 @@
+name: Compilation
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler
+        shell: cmd
+        run: .\build.cmd
+      - name: Auto-test
+        shell: pwsh
+        run: |
+          .\BatteryBar.exe --test | Tee-Object -Variable sortie
+          if (-not ($sortie -match '^OK')) { exit 1 }
+      - name: Zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path BatteryBar.exe, LISEZMOI.txt, LICENSE, *.cs, *.xaml, app.manifest, build.cmd -DestinationPath BatteryBar.zip
+          (Get-FileHash BatteryBar.zip -Algorithm SHA256).Hash
+      - name: Publier
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME BatteryBar.zip --title "BatteryBar $env:GITHUB_REF_NAME" --generate-notes --verify-tag
