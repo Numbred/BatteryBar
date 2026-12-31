@@ -25,6 +25,7 @@ class Device
     public bool Approx;     // l'appareil ne donne que des paliers ou une tension
     public string Source;   // VID_xxxx&PID_xxxx du dongle, pour les appareils lus par marque
     public DateTime Seen;
+    public Device Copy() { return (Device)MemberwiseClone(); }
     public string Level { get { return (Approx ? "~" : "") + Percent + " %"; } }
 }
 
@@ -146,7 +147,7 @@ static class Batteries
         foreach (var g in nodes.Where(n => n.Container != Guid.Empty && n.Container != Computer).GroupBy(n => n.Container))
         {
             if (g.Any(n => n.Battery >= 0)) continue;
-            if (read.Any(r => r.Source != null && g.Any(n => n.Id.ToUpperInvariant().Contains(r.Source)))) continue;
+            if (read.Any(r => r.Source != null && g.Any(n => r.Source.Split('|').Any(s => n.Id.ToUpperInvariant().Contains(s))))) continue;
             if (g.Any(n => n.Id.StartsWith("USB\\") && n.Class == "Bluetooth")) continue; // l'adaptateur Bluetooth lui-même
             if (!g.Any(n => n.Id.StartsWith("USB\\") || n.Id.StartsWith("BTH"))) continue; // périphériques virtuels
             bool bluetooth = g.Any(n => n.Id.StartsWith("BTH"));
@@ -199,24 +200,29 @@ static class Batteries
         {
             var m = Regex.Match(path, "vid_1532&pid_([0-9a-f]{4})", RegexOptions.IgnoreCase);
             if (!m.Success) continue;
-            string key = m.Value.ToUpperInvariant(), id = "razer-" + m.Groups[1].Value.ToUpperInvariant();
-            if (found.ContainsKey(id)) continue;
+            string key = m.Value.ToUpperInvariant(), pid = m.Groups[1].Value.ToUpperInvariant();
+            if (found.ContainsKey(key)) continue;
             using (var h = Native.CreateFileW(path, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero))
             {
                 if (h.IsInvalid) continue;
                 int level = RazerQuery(h, 0x80);
+                if (level <= 0 && level != -2) continue;
+                var mine = nodes.Where(n => n.Id.ToUpperInvariant().Contains(key)).ToList();
+                var named = mine.Where(n => n.Name.StartsWith("Razer ")).OrderBy(n => n.Class == "Mouse" || n.Class == "Keyboard" ? 0 : 1).FirstOrDefault();
+                string name = named != null ? named.Name : mine.Select(n => n.Product).FirstOrDefault(x => x.StartsWith("Razer ")) ?? "Razer " + pid;
+                // Identifiant par modèle : le câble et le dongle d'une même souris partagent nom, couleur et place.
+                var d = new Device { Id = "razer-" + name, Source = key, Name = name, Connected = true, Icon = IconFor(name, mine.Select(n => n.Class)) };
                 if (level > 0)
                 {
-                    var mine = nodes.Where(n => n.Id.ToUpperInvariant().Contains(key)).ToList();
-                    var named = mine.Where(n => n.Name.StartsWith("Razer ")).OrderBy(n => n.Class == "Mouse" || n.Class == "Keyboard" ? 0 : 1).FirstOrDefault();
-                    string name = named == null ? "Razer " + m.Groups[1].Value : named.Name;
-                    found[id] = new Device { Id = id, Source = key, Name = name, Percent = RazerPercent((byte)level), Connected = true, Charging = RazerQuery(h, 0x84) == 1, Icon = IconFor(name, mine.Select(n => n.Class)) };
+                    if (found.Values.Any(x => x.Id == d.Id && !x.Stale)) d.Id += "-" + pid; // deux souris du même modèle, actives ensemble
+                    d.Percent = RazerPercent((byte)level); d.Charging = RazerQuery(h, 0x84) == 1; d.Seen = DateTime.UtcNow;
                 }
-                else if (level == -2)
+                else
                 {
-                    var old = previous.FirstOrDefault(d => d.Id == id);
-                    if (old != null) found[id] = new Device { Id = id, Source = key, Name = old.Name, Percent = old.Percent, Connected = true, Stale = true, Icon = old.Icon };
+                    var old = previous.FirstOrDefault(x => x.Source == key);
+                    d.Stale = true; d.Percent = old == null ? -1 : old.Percent; d.Seen = old == null ? DateTime.MinValue : old.Seen;
                 }
+                found[key] = d;
             }
         }
         return found.Values.ToList();
@@ -234,6 +240,24 @@ static class Batteries
         return nodes.Any(n => n.Id.StartsWith("BTH") && Regex.IsMatch(n.Id, "VID&[0-9A-F]{4}" + v + "_PID&" + p, RegexOptions.IgnoreCase));
     }
 
+    // Souris branchée en USB alors que son dongle est resté sur le PC : le dongle la croit endormie. On ne garde que la liaison active,
+    // avec l'identité du dongle pour conserver ses réglages. Renvoie des copies : les listes d'origine servent à la lecture suivante.
+    public static List<Device> Unify(List<Device> read)
+    {
+        var result = new List<Device>();
+        foreach (var g in read.GroupBy(d => d.Name))
+        {
+            var live = g.Where(d => !d.Stale).ToList();
+            var asleep = live.Count != 1 || live[0].Source == null ? new List<Device>() : g.Where(d => d.Stale && d.Source != live[0].Source).ToList();
+            foreach (var d in g.Except(asleep)) result.Add(d.Copy());
+            if (asleep.Count == 0) continue;
+            var kept = result.Last(d => !d.Stale && d.Name == g.Key);
+            kept.Id = asleep[0].Id;
+            foreach (var d in asleep) { kept.Source += "|" + d.Source; d.Percent = kept.Percent; d.Approx = kept.Approx; d.Seen = kept.Seen; } // bonne valeur dès que le câble est retiré
+        }
+        return result;
+    }
+
     static List<Device> razer = new List<Device>(), brands = new List<Device>();
     public static List<Device> Read(bool queryDongles)
     {
@@ -244,7 +268,7 @@ static class Batteries
             brands = Brands.Read(brands, s => NameOf(nodes, s));
         }
         var xbox = Brands.FromXInput((v, p) => KnownBluetooth(nodes, v, p)).ToList();
-        var read = razer.Concat(brands).Concat(xbox).ToList();
+        var read = Unify(razer.Concat(brands).Concat(xbox).ToList());
         var all = FromWindows(nodes).Concat(read).Concat(Unreadable(nodes, read)).OrderBy(d => d.Name).ThenBy(d => d.Id).ToList();
         foreach (var twins in all.GroupBy(d => d.Name).Where(x => x.Count() > 1).ToList())
         {
@@ -518,7 +542,7 @@ class App : ApplicationContext
     // Lectures lentes hors du thread d'interface : celui-ci partage sa file d'entrée avec l'Explorateur.
     void Work()
     {
-        DateTime nextRead = DateTime.MinValue, nextRazer = DateTime.MinValue;
+        DateTime nextRead = DateTime.MinValue, nextRazer = DateTime.MinValue; int settle = 0;
         while (true)
         {
             try
@@ -532,6 +556,8 @@ class App : ApplicationContext
                     devices = demo > 0 ? Demo.Devices(demo) : Batteries.Read(rz);
                     nextRead = DateTime.UtcNow.AddSeconds(30);
                     if (rz) nextRazer = DateTime.UtcNow.AddMinutes(2);
+                    if (changed) settle = 4;
+                    if (settle > 0) { settle--; nextRead = nextRazer = DateTime.UtcNow.AddSeconds(3); } // l'appareil met quelques secondes à changer de liaison
                 }
             }
             catch (Exception e) { System.Diagnostics.Trace.WriteLine(e); } // Explorateur qui redémarre, appareil débranché : on réessaie
@@ -645,6 +671,18 @@ static class Program
         Config.Move(four, four[3], 3); Check(seq() == "1203", "glisser à la fin : " + seq());
         four[2].Connected = false; Config.Move(four, four[3], 0); four[2].Connected = true; Check(seq() == "3120", "un appareil déconnecté garde sa place : " + seq());
         BarLayout.SelfTest(Check);
+        Func<string, string, int, bool, Device> dev = (id, src, pct, asleep) => new Device { Id = id, Name = "Souris", Source = src, Percent = pct, Stale = asleep, Connected = true };
+        var dongle = dev("dongle", "D", 60, true); var cable = dev("cable", "C", 72, false);
+        foreach (var pair in new[] { new List<Device> { dongle, cable }, new List<Device> { cable, dongle } })
+        {
+            var u = Batteries.Unify(pair);
+            Check(u.Count == 1 && u[0].Id == "dongle" && u[0].Percent == 72 && !u[0].Stale && u[0].Source == "C|D", "câble et dongle : un seul appareil");
+            Check(dongle.Percent == 72 && cable.Id == "cable", "câble retiré : le dongle repart de la bonne valeur");
+        }
+        Check(Batteries.Unify(new List<Device> { dongle }).Single().Stale, "souris endormie sans câble : reste affichée");
+        Check(Batteries.Unify(new List<Device> { dev("1", "R", 50, false), dev("2", "R", 60, true) }).Count == 2, "deux souris sur le même récepteur : pas de fusion");
+        Check(Batteries.Unify(new List<Device> { dev("1", "A", 50, false), dev("2", "B", 60, false) }).Count == 2, "deux souris actives : pas de fusion");
+        Check(Batteries.Unify(new List<Device>()).Count == 0, "aucun appareil");
         foreach (int n in new[] { 0, 1, 40 }) // la fenêtre de réglages se construit et liste tout
         {
             var fake = Demo.Devices(n); var w = new Settings(() => fake, () => 0, () => "", () => { });

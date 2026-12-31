@@ -22,6 +22,13 @@ jobs:
         run: |
           .\BatteryBar.exe --test | Tee-Object -Variable sortie
           if (-not ($sortie -match '^OK')) { exit 1 }
+      - name: Version de l'exe = étiquette
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $v = (Get-Item BatteryBar.exe).VersionInfo
+          "$($v.ProductName) $($v.ProductVersion)"
+          if ($v.ProductVersion -ne "$($env:GITHUB_REF_NAME.TrimStart('v')).0") { exit 1 }
       - name: Zip
         shell: pwsh
         run: |
@@ -32,4 +39,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME BatteryBar.zip --title "BatteryBar $env:GITHUB_REF_NAME" --generate-notes --verify-tag
+        run: gh release create $env:GITHUB_REF_NAME BatteryBar.zip --title "BatteryBar $env:GITHUB_REF_NAME" --notes "[Code signing policy](https://github.com/$env:GITHUB_REPOSITORY#code-signing-policy)" --generate-notes --verify-tag

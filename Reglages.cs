@@ -20,6 +20,10 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using Screen = System.Windows.Forms.Screen;
 
+[assembly: System.Reflection.AssemblyProduct("BatteryBar")]
+[assembly: System.Reflection.AssemblyTitle("BatteryBar")]
+[assembly: System.Reflection.AssemblyCopyright("GPL-3.0, Numbred")]
+[assembly: System.Reflection.AssemblyVersion("1.0.1.0")] // doit suivre l'étiquette de version Git
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")] // active la netteté par écran de WPF
 
 static class Theme

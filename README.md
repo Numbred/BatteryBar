@@ -42,9 +42,23 @@ La liste détaillée des modèles est dans [LISEZMOI.txt](LISEZMOI.txt). Si tu a
 
 Conçu pour Windows 11. Windows 10 n'a pas été testé.
 
+## Désinstaller
+
+Désactive « Lancer au démarrage de Windows » dans les réglages, quitte BatteryBar par un clic droit, puis supprime le dossier. Le démarrage automatique est la seule modification faite à Windows, et seulement si tu l'actives.
+
 ## Compiler
 
 Lance `build.cmd`. Il utilise le compilateur C# déjà présent dans Windows, sans rien télécharger. `BatteryBar.exe --test` lance les auto-tests, et `BatteryBar.exe --demo 40 2` affiche 40 appareils fictifs sur 2 lignes.
+
+## Code signing policy
+
+BatteryBar releases are **not signed yet**. We plan to apply to the SignPath Foundation. If the project is accepted, signed releases will use: free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- Every release is built from this repository by [GitHub Actions](.github/workflows/release.yml), and each signing request will be approved manually.
+- Committers and reviewers: [Numbred](https://github.com/Numbred)
+- Approvers: [Numbred](https://github.com/Numbred)
+
+**Privacy policy:** this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
 ## Remerciements
 
