@@ -542,7 +542,8 @@ class App : ApplicationContext
     // Lectures lentes hors du thread d'interface : celui-ci partage sa file d'entrée avec l'Explorateur.
     void Work()
     {
-        DateTime nextRead = DateTime.MinValue, nextRazer = DateTime.MinValue; int settle = 0;
+        DateTime nextRead = DateTime.MinValue, nextRazer = DateTime.MinValue;
+        int settle = 20; // au démarrage de Windows, Synapse occupe la souris ou elle dort encore : on relit pendant une minute
         while (true)
         {
             try
@@ -555,8 +556,8 @@ class App : ApplicationContext
                     bool rz = changed || DateTime.UtcNow >= nextRazer;
                     devices = demo > 0 ? Demo.Devices(demo) : Batteries.Read(rz);
                     nextRead = DateTime.UtcNow.AddSeconds(30);
-                    if (rz) nextRazer = DateTime.UtcNow.AddMinutes(2);
-                    if (changed) settle = 4;
+                    if (rz) nextRazer = DateTime.UtcNow.AddSeconds(devices.Any(d => d.Stale && d.Percent < 0) ? 30 : 120); // niveau encore inconnu : on insiste
+                    if (changed) settle = Math.Max(settle, 4);
                     if (settle > 0) { settle--; nextRead = nextRazer = DateTime.UtcNow.AddSeconds(3); } // l'appareil met quelques secondes à changer de liaison
                 }
             }
